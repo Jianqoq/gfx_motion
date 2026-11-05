@@ -6,7 +6,7 @@ Native implementation and evidence are separate from the JavaScript export inven
 | Area | Evidence |
 | --- | --- |
 | Independent core | 138 release semantic/integration tests +3 passing documentation tests; no Rust dependencies; Rust1.88 release passes |
-| Cross-platform core | Windows, Linux and macOS release/format/strict Clippy passed in [CI run42051182439](https://github.com/Jianqoq/gfx_motion/actions/runs/42051182439) |
+| Cross-platform core | Windows, Linux and macOS release/format/strict Clippy passed in [CI run42070999699](https://github.com/Jianqoq/gfx_motion/actions/runs/42070999699) |
 | Pinned algorithms | 7312 direct source samples/snapshots: generators580, easing90, ranges63, colors27, complex170, gestures158, scroll313, sequence748, keyboard385, projection/shared591, SVG attributes280, default transitions736, stagger2835, orchestration240, angles96 |
 | Native source snapshots | 288 compiled native SVG-template mixer samples +48 actual pinned React visual-state initial snapshots |
 | Native semantic release | 1508 UI library tests, all public integration/doc suites, 1394 component tests and20 macro tests passed after merging the cooperating renderer branch; all3029 tests across these crates and their integration/documentation suites pass |
@@ -14,7 +14,7 @@ Native implementation and evidence are separate from the JavaScript export inven
 | Vulkan | The same native GPU/window acceptance passed with official Khronos validation layers |
 | Metal | macOS release semantics and main-thread native-window harness compilation passed in [run42067912598](https://github.com/Jianqoq/renderer/actions/runs/42067912598). Actual supported-GPU rendering awaits an available Apple Silicon runner |
 | Application | 1880 release unit/integration tests +1 documentation test passed across td, td_components and td_gallery; format and release all-target Clippy passed |
-| shadcn migration | 867 release tests passed, including all component integrations and an independent source-installed consumer with warnings denied;3 existing Taffy-related ignores |
+| shadcn migration | 869 release tests passed, including all component integrations and an independent source-installed consumer with warnings denied;3 existing Taffy-related ignores |
 | Renderer capability | 935 release unit tests,53 explicit physical-GPU retained renderer tests; all example builds and strict all-target Clippy passed |
 | SVG regression | All1712 SVG fixtures rendered with unchanged renderer7660d7a6 and the new blur renderer:0 PNG byte differences |
 | Performance |64 real nodes in each of visual, layout-projection and real-dimension workloads;30 warmup +300 samples each; CPU/layout/paint/GPU/frame-start distributions and raw samples retained |
