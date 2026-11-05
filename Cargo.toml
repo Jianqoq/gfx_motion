@@ -1,0 +1,16 @@
+[package]
+name = "gfx_motion"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "Deterministic, UI-independent native Motion animation engine"
+repository = "https://github.com/Jianqoq/gfx_motion"
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "warn"

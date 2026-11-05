@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/motiondivision/motion",
+  "revision": "3a1eeca4692d5a01db86f70f6647af60816ec846",
+  "license": "MIT",
+  "license_file": "LICENSE-MOTION",
+  "source_packages": ["motion-utils", "motion-dom", "framer-motion"],
+  "full_export_parity": false
+}
