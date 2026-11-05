@@ -6,11 +6,11 @@
 
 上游固定为 [Motion 3a1eeca4692d5a01db86f70f6647af60816ec846](https://github.com/motiondivision/motion/tree/3a1eeca4692d5a01db86f70f6647af60816ec846)。
 来源、契约与移植范围见 [移植记录](docs/port.md)，MIT 许可证见 [LICENSE-MOTION](LICENSE-MOTION)。
-发布模式结果与既有失败对照见 [验证记录](docs/validation.md)。可通过私有 Git 仓库依赖；正式工程应锁定完整提交：
+发布模式与原生后端验证结果见 [验证记录](docs/validation.md)。可通过私有 Git 仓库依赖；正式工程应锁定完整提交：
 
 ```toml
 [dependencies]
-gfx_motion = { git = "https://github.com/Jianqoq/gfx_motion.git", branch = "main" }
+gfx_motion = { git = "https://github.com/Jianqoq/gfx_motion.git", rev = "4fd2b96044c350e190d556e9028595333d7ca301" }
 ```
 
 ```rust
@@ -78,7 +78,8 @@ Presence 编排、平移手势与拖拽约束。原生适配器接入了真实�
 滚动源、目标元素滚动跟踪、可播放时间线与原生属性绑定也接入同一帧事务。
 布局组与共享元素交接、编译后的 SVG 路径形变/描边、布局圆角/裁剪和 CSS 阴影修正已接入原生适配器。
 核心还提供属性默认过渡与缓存的 Stagger 计划（网格、边缘、缓动和注入随机）。
-这不是全部 React/DOM 导出的等价实现；自动父子 Variant 编排等原生扩展边界见移植记录。
+父子 Variant 自动编排、实时子节点 stagger、Auto 尺寸测量、前景子树模糊、共享圆角/旋转和 SVG 填充盒原点也已接入。
+React/DOM 导出通过原生宿主能力表达；具体契约和平台边界见移植记录。
 固定版本的公开符号清单保存在 [上游导出清单](docs/upstream-exports.json)。
 
 验证：`cargo test --release`、`cargo fmt --check`、`cargo clippy --release --all-targets -- -D warnings`。

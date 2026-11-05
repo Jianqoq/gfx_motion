@@ -8,7 +8,9 @@
 - No Rust dependencies or UI/OS types. The host injects finite monotonic timestamps.
 - Core calculations use `f64`; conversion/pixel fitting belongs to the final native presentation.
 
-This is a staged native port, not an assertion that every JavaScript/React export is implemented.
+This is a native port, with platform-specific React/DOM/WAAPI entry points expressed by native
+node, input, layout and rendering APIs. The JavaScript export inventory includes internal utilities,
+types and reexports; it is not a one-to-one Rust symbol count.
 DOM selectors, React hooks, CSS measurement and WAAPI cannot be copied into this crate as platform
 dependencies; their native counterparts belong at the host boundary.
 `upstream-exports.json` enumerates all entry-point symbols using TypeScript's module resolver:
@@ -39,7 +41,8 @@ represent a claim that every export already has a native implementation.
 
 The golden files contain 580 generator, 90 easing, 63 range, 27 color, 170 complex-value, 158 gesture,
 313 scroll, 748 sequence, 385 keyboard, 591 projection/shared-layout, 280 SVG attribute,
-736 default-transition and 2835 stagger samples (6976 total). They are
+736 default-transition, 2835 stagger, 240 accepted orchestration and 96 shared-angle snapshots
+(7312 core samples total). They are
 executions of unmodified pinned source, not another handwritten reference algorithm.
 Regenerate with `npm install --prefix tools`, then
 `node tools/reference.mjs <checkout-at-the-pinned-revision>` and `cargo fmt`.
@@ -125,103 +128,44 @@ The script refuses any different revision. TypeScript 5.9.3 is only a developmen
 
 ## Native adapter and migration
 
-`gfx_ui -> gfx_motion` is the only dependency direction. `gfx_ui::motion::Motion<W>` forwards the
-wrapped widget's identity, styles, scene, input, tracing and retirement. It adds no Taffy node.
-The UI adapter submits its inherited affine through the same scene geometry used by painting,
-clipping, hit testing and semantics. Opacity uses the existing retained native opacity layer;
-it uses standard alpha compositing and native text masks.
+`gfx_ui -> gfx_motion` is the only dependency direction. `gfx_ui::motion` supplies explicit
+`Motion<W>` wrappers and typed native bindings; the independent crate has no UI/OS dependency.
+Wrappers retain the real Taffy ID. Painting, hits, clips and semantics share accepted presentation.
 
-The window samples the native reactive-track adapter and Motion tracks using one `Instant` per
-frame before layout. The public `gfx_ui::animation` module and its old type names are removed.
-Native numeric/Brush binding consumers now use `gfx_ui::motion::binding`, `motion_manager`,
-`MotionPolicy`, `NumberMotion` and `BrushMotion`. They retain live endpoints, atomic paired commits,
-completion isolation and freeze-on-cancel; execution delegates to `Playback`. Components awaiting
-later extraction keep their authored motion behavior. The explicit migration map is in the host's
-`docs/development/motion-bindings.md`, with compile-fail evidence that the old module is unavailable.
+Native coverage includes property/initial/priority resolution, named/function variants and
+accepted before/after-children joins, live-count grid/center/edge stagger plans, Presence
+sync/wait/pop-layout, drag/pan and release target modification, cursor snapping, scroll sources,
+compiled sequences, ordinary/shared layout projection, radius/rotation handoffs and typed SVG
+morph/stroke/fill-box transform binding. Numeric dimensions, Auto dimensions, padding, margins and
+gaps bind real Taffy layout; corners/backdrop bind capable roots. Foreground blur and opacity
+composite complete subtrees without clipping their overflow. Unsupported root properties reject.
 
-Easing is also unified: native bindings take `gfx_motion::Ease`, not f32 function pointers. The
-legacy library, duplicate Bezier solver and native easing reexport are deleted. Standard pinned
-Motion in/out/in-out definitions replace all former aliases; the old formulas are not a behavior
-reference. Explicit application custom curves use f64 `Ease::Custom`. This fixes the root split
-between identically named but different easing algorithms rather than retaining a compatibility
-implementation. Compile-fail docs assert that both removed easing module paths are unavailable.
+The host batches intrinsic source/end measurement before scene publication. Coupled Auto nodes
+measure the same final subtree, and ContentBox dimensions exclude padding/borders. A pending
+request owns frozen resolver output, can be superseded or cancelled, and replays controls through
+ordinary Playback after endpoint preparation. Completion releases Auto ownership back to live
+intrinsic content. No transient geometry reaches paint, hit tests or semantics, and no extra
+animation clock or sampler is introduced.
 
-Native keyframe domains and progress use f64. The cached `InterpolationRange` selects a segment
-from raw time before applying local Motion easing; overshoot is retained. Native conversion and
-validation happen at the final output. Brush animation uses the core Motion color mixer;
-`BrushTrack::with_interpolator` selects an explicit component color space such as CSS OKLab.
-The renderer retains its separately specified premultiplied paint interpolation API.
+Omitted initial preserves current native values. Explicit initial=false blocks mount animation,
+including spring velocity; controlling variant children start a complete inherited scope. Initial
+values precede animate resolver snapshots. Native scope retirement destroys pending requests,
+callbacks, subscriptions and drivers outside mutable node borrows. Completed no-op drivers may
+retire while declaration ownership still remembers a later return to the authored base.
 
-The app calendar now uses the shared spring directly: stiffness 400, damping 28.8, mass 1 and an
-explicit 720ms ceiling. Its former local formula, normalized clock and velocity cache are removed.
-This is a root replacement, not a wrapper around that local sampler.
+The removed `gfx_ui::animation` engine, duplicate native sampler, private app calendar oscillator,
+old f32 easing functions and `easing::legacy` are gone. Number/Brush native adapters preserve
+required reactive/output/cancellation semantics while executing core Playback. Existing components
+remain usable for extraction. The shadcn transition/cycle/Dialog/Accordion drivers use the published native Motion bindings,
+retaining their authored durations, explicit CSS curves, reversal shortening, premultiplied
+OKLab and interaction rules. Its source-installed consumers compile the same implementation;
+cooperating renderer changes are merged while preserving separate worktree ownership.
 
-## Native coverage still outstanding
-
-- The generic wrapper currently binds x/y, scale x/y, rotation and opacity. Native Brush/number
-  callers remain supported through their existing typed binding adapter.
-- Parent/child layout projection, `LayoutGroup`, shared `layout_id` handoffs/crossfades, lead
-  pointer ownership, current-pose interruption, dependency equality and Presence joins are connected.
-  Authored translation and scroll transport the projection basis independently of Taffy changes.
-  Native rounded paint, pointer geometry, clips and CSS Outer shadows now use core correction.
-  Complete portal/angle acceptance and automatic shared corner/angle interpolation remain native work.
-- Finite zero/negative scale and zero crossings are native presentation states. Native scene
-  contexts retain inherited rank loss before affine composition; empty paint/hits/clips and
-  unavailable geometry/text selection do not retire logical focus or semantic ownership.
-- Native `AnimatePresence<K>` now joins descendant Motion exits and manual generation-bound work,
-  retains real subtrees, and temporarily owns popped layout declarations without losing reactive
-  subscriptions. Logical input/semantics/modal/scroll availability retires independently of paint.
-- Named/static/function variants, nearest-controller propagation, explicit overrides, custom
-  data and finite snapshots are implemented. Resolver/custom resources retire outside the node
-  borrow, including reference cycles; gesture removal restores the authored initial base.
-- Native drag/pan now uses one shared physical pointer stream, coalesces moves, supports direction
-  lock, relative/reference constraints, elasticity, snap-to-origin and Motion's 750ms release
-  inertia defaults. Axis leases replace declarative drivers and are revoked by new targets/Exit.
-  Nested input uses real hit ancestry and per-window axis locks; explicit propagation is opt-in.
-  Scope checks, failed-callback cleanup, native geometry retry and immediate unmount subscription
-  retirement are tested. Further upstream drag syntaxes and full input/backend acceptance remain.
-- Native scroll controllers now feed position/progress/range MotionValues through coalesced
-  owner-scoped sources. Window viewport units resize reactively. Same-frame numeric bindings and
-  derived graphs commit before completions; post-measurement source updates use normal scene
-  retries without ticking clocks or replaying animation commands. Source/output destruction and
-  owner retirement unsubscribe immediately. `ScrollOptions::target(ScrollTarget)` measures an
-  element relative to its content root using committed Taffy positions, independent of animated
-  transforms and physical pixel fitting. Unmeasured geometry keeps initial zero progress; explicitly
-  measured empty geometry retains upstream completion behavior. Target/source retirement removes
-  observers even when output values survive. Compiled SVG geometry/stroke/path binding is connected.
-  Complex interpolation is implemented;
-  environment-dependent units/variables still require host resolution, as upstream does.
-- Unsupported generic native properties return errors. They must not
-  be silently accepted or represented as implemented by a static screenshot.
-- Automatic before/after-children Variant orchestration uses the accepted-completion FSM and
-  native preparation, documented in `orchestration.md`. Child delay/stagger is in document order;
-  static, function and inherited variants share existing tracks and priority resolution.
-- DX12 validation covers real native-window GPU rendering and hit geometry, including retained
-  versus immediate output at several sampled times and DPI values. Metal acceptance is unavailable
-  on this Windows host. Vulkan compiled, but its acceptance run could not create a device because
-  VK_LAYER_KHRONOS_validation is missing. It did not reach Motion drawing. Successful Vulkan evidence,
-  full native input scenarios and the requested CPU/layout/paint/GPU/frame-distribution benchmark
-  matrix still require separate evidence.
-
-The shadcn port owns its component rules and pinned parameters. Its integration requirements
-are in the sibling `gfx_ui_shadcn/docs/motion-integration.md`. It is not changed by this port.
-
-The shared pointer observer seam was integrated from published Core
-`a8e183d94cd0e4035e19c6819f4b1f367a6924a6`. Native while-tap feedback uses the window's first/last
-button transaction and cancellation, including blank space and Other buttons. A raw Left MouseUp
-is not a pointer-up while another button is held. The callback publishes a native reactive value;
-ordinary preparation resolves the animation target. No separate global button state or clock is
-introduced. Focus/keyboard activation stays with the wrapped control; full keyboard-tap parity
-is not claimed by the pointer acceptance cases.
-Published follow-up `2fe48ec3709d995431abbbb61cbadfea28329c0e` also reconciles uncaptured hover
-against post-layout geometry, while preserving primary draggable capture.
-
-Native opacity integration includes published Core `afb0c35829ab23f19416a9b568af40c612235b04`
-and its Tileink pin `7660d7a6c900b8bcd1668e92f274acda7fea63ff`. Motion uses the same unclipped
-`OpacityGroup` as native Rect/Callout, with alpha-only retained revisions and no viewport mask.
-Overflowing descendants participate in one subtree composite without changing layout or text/color
-sampling. A native Motion/Rect nested-alpha regression first failed with black pixels outside a
-4x4 parent, then validates group RGB and unchanged semantic bounds across three DPIs/five times.
+Rendering/source evidence and backend status are recorded in [validation](validation.md). Native
+usage, measurement/geometry invariants and stage distributions live in renderer's
+`docs/development/motion.md` and `docs/development/benchmarks/`. Environment-dependent units,
+variables, selectors and platform animation accelerators belong to explicit host resolution;
+unsupported native declarations never silently succeed.
 
 ## Defaults, SVG and stagger additions
 
@@ -250,3 +194,8 @@ sampling. A native Motion/Rect nested-alpha regression first failed with black p
 Regenerate additions with `tools/svg-reference.mjs`, `tools/defaults-reference.mjs`,
 `tools/stagger-reference.mjs` and `tools/svg-morph-reference.mjs`, using the same pinned checkout
 and TypeScript prefix as the existing tools. These are development tools, not Rust dependencies.
+
+`svg::Transform` resolves fractional/pixel origins against an explicit box. Native leaf paths
+supply their cached tight fill bounds; SVG viewports supply their own view box. Affine composition
+matches Motion's translate/scale/rotate order, including nonuniform and negative scales. Native
+geometry/matrix representability validates before publication.
