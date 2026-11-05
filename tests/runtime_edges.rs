@@ -96,3 +96,87 @@ fn a_failed_retarget_cannot_rearm_completion_of_the_finished_track() {
     runtime.update(5002.0).unwrap();
     assert_eq!(count.get(), 1);
 }
+
+#[test]
+fn a_rejected_frozen_seek_keeps_its_wake_until_accepted() {
+    let mut runtime = Runtime::new();
+    let scope = runtime.scope();
+    let reject = Rc::new(Cell::new(true));
+    let value = Rc::new(Cell::new(0.0));
+    let handle = runtime
+        .register(
+            &scope,
+            Keyframes::new([0.0, 100.0], 1000.0)
+                .unwrap()
+                .easing(Ease::Linear)
+                .unwrap(),
+            Default::default(),
+            {
+                let (reject, value) = (reject.clone(), value.clone());
+                move |sample, _| {
+                    if reject.get() {
+                        return Err(Error::OutputRejected);
+                    }
+                    value.set(sample.value);
+                    Ok(())
+                }
+            },
+            None,
+        )
+        .unwrap();
+    handle.set_speed(0.0).unwrap();
+    handle.seek(500.0).unwrap();
+    assert_eq!(runtime.update(1.0), Err(Error::OutputRejected));
+    assert_eq!(value.get(), 0.0);
+    assert!(runtime.wake(1.0).continuous);
+    reject.set(false);
+    runtime.update(2.0).unwrap();
+    assert_eq!(value.get(), 50.0);
+    assert_eq!(runtime.wake(2.0), Wake::default());
+}
+
+#[test]
+fn a_delayed_track_sleeps_until_due_but_a_rejected_output_retries() {
+    let mut runtime = Runtime::new();
+    let scope = runtime.scope();
+    let reject = Rc::new(Cell::new(true));
+    let _handle = runtime
+        .register(
+            &scope,
+            Keyframes::new([0.0, 1.0], 100.0).unwrap(),
+            PlaybackOptions {
+                delay: 100.0,
+                ..Default::default()
+            },
+            {
+                let reject = reject.clone();
+                move |_, _| {
+                    if reject.get() {
+                        Err(Error::OutputRejected)
+                    } else {
+                        Ok(())
+                    }
+                }
+            },
+            None,
+        )
+        .unwrap();
+    assert_eq!(
+        runtime.wake(0.0),
+        Wake {
+            continuous: false,
+            after_ms: Some(100.0)
+        }
+    );
+    assert_eq!(runtime.update(10.0), Err(Error::OutputRejected));
+    assert!(runtime.wake(10.0).continuous);
+    reject.set(false);
+    runtime.update(11.0).unwrap();
+    assert_eq!(
+        runtime.wake(11.0),
+        Wake {
+            continuous: false,
+            after_ms: Some(89.0)
+        }
+    );
+}

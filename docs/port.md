@@ -66,16 +66,21 @@ The script refuses any different revision. TypeScript 5.9.3 is only a developmen
    A control handle is weak; dropping it does not unmount the node or cancel its scope.
 3. `Runtime::update` processes a finite command snapshot. Commands from outputs/completion
    callbacks wait until the next frame. All sampled outputs precede completion callbacks.
-4. Failed outputs do not complete a track. A failed terminal output remains retryable.
+4. Failed outputs do not complete a track. A rejected sample keeps a frame wake until accepted,
+   including at zero speed or during a delay.
 5. Only active/pending tracks and dirty dependencies are sampled. Finished tracks retain their
    reusable handles but do not keep the window refreshing. Delays expose a wake deadline.
 6. Derivations evaluate in creation/topological order once per flush. Outputs own producer leases;
    output destruction, graph destruction and subscription destruction release captured resources
    without another frame. No user callback or destructor runs under a value's registry borrow.
-7. Spring interruption retains exact position/analytical velocity. Time-defined springs ignore
-   inherited velocity, as upstream does. Rounding never feeds back into physics.
+7. Spring interruption retains exact position/analytical velocity and reapplies the transition's
+   signed delay. Time-defined springs ignore inherited velocity, as upstream does. Rounding never
+   feeds back into physics.
 8. Upstream cancellation rewinds to the initial keyframe. `retire` releases a driver without
-   publishing. `stop` is terminal; `complete` is unavailable for infinite timelines.
+   publishing. `stop` is terminal. Infinite timelines can reverse from a finite playhead and
+   complete at the initial endpoint. Forward completion requires a finite endpoint.
+   A zero-duration repeat uses the final iteration's direction at completion, even when the
+   previous iteration and the endpoint share a boundary.
 9. `SpringOptions::max_duration` is an explicit native extension, distinct from the upstream
    duration/bounce solver. It preserves component-specific ceilings without changing default
    rest-based springs. A ceiling between 50ms duration probes is still an exact deadline.

@@ -57,7 +57,7 @@ pub struct Phase {
     pub delayed: bool,
     pub done: bool,
 }
-/// Resolve absolute content time. Exact repeat boundaries belong to the preceding iteration.
+/// Resolve absolute content time. Interior repeat boundaries belong to the preceding iteration.
 pub fn phase(time: f64, duration: f64, options: PlaybackOptions) -> Phase {
     if time < 0.0 {
         return Phase {
@@ -69,9 +69,14 @@ pub fn phase(time: f64, duration: f64, options: PlaybackOptions) -> Phase {
         };
     }
     let total = total_duration(duration, options);
+    let done = time >= total;
     let mut elapsed = time.min(total);
     let mut iteration = 0;
-    if options.repeat != Some(0) && duration.is_finite() {
+    if done && duration == 0.0 {
+        // The last zero-length iteration shares a boundary with the preceding repeat delay.
+        // Its own direction determines the terminal keyframe and the typed mixer definition.
+        iteration = u64::from(options.repeat.unwrap_or(0));
+    } else if options.repeat != Some(0) && duration.is_finite() {
         let cycle = duration + options.repeat_delay;
         if cycle > 0.0 {
             let progress = elapsed / cycle;
@@ -94,7 +99,7 @@ pub fn phase(time: f64, duration: f64, options: PlaybackOptions) -> Phase {
         iteration,
         mirrored: iteration % 2 == 1 && options.repeat_type == Repeat::Mirror,
         delayed: false,
-        done: time >= total,
+        done,
     }
 }
 pub fn total_duration(duration: f64, options: PlaybackOptions) -> f64 {
@@ -179,8 +184,11 @@ impl Playback {
         ) {
             self.position = if self.speed >= 0.0 {
                 0.0
-            } else {
+            } else if self.total_duration().is_finite() {
                 self.total_duration() + self.options.delay
+            } else {
+                // Unbounded runs can reverse from a finite playhead but have no far endpoint.
+                self.position
             };
         }
         self.anchor = now;
@@ -241,9 +249,6 @@ impl Playback {
     }
     pub fn set_speed(&mut self, speed: f64, now: f64) -> Result<(), Error> {
         finite(speed)?;
-        if speed < 0.0 && !self.total_duration().is_finite() {
-            return Err(Error::InvalidDuration);
-        }
         self.rebase(now)?;
         self.speed = speed;
         Ok(())
@@ -260,15 +265,18 @@ impl Playback {
         Ok(sample)
     }
     pub fn complete(&mut self, now: f64) -> Result<Sample, Error> {
-        if !self.total_duration().is_finite() {
-            return Err(Error::InvalidDuration);
-        }
         let time = if self.speed >= 0.0 {
+            if !self.total_duration().is_finite() {
+                return Err(Error::InvalidDuration);
+            }
             self.total_duration()
         } else {
             0.0
         };
         let mut sample = self.seek(time, now)?;
+        if self.speed < 0.0 {
+            (sample, self.current_phase) = self.reverse_endpoint(sample);
+        }
         // Root cause: reverse completion is at content time zero, whose forward phase
         // is not done. Explicit completion must still publish a terminal accepted sample.
         sample.done = true;
@@ -282,10 +290,13 @@ impl Playback {
             return Ok(self.current);
         }
         let time = self.position_at(now) - self.options.delay;
-        let (mut sample, phase) = self.sample_phase_at(time)?;
+        let (mut sample, mut phase) = self.sample_phase_at(time)?;
         if self.speed < 0.0 {
             sample.velocity *= -1.0;
             sample.done = time <= 0.0;
+            if sample.done {
+                (sample, phase) = self.reverse_endpoint(sample);
+            }
         }
         if self.speed == 0.0 {
             sample.done = false;
@@ -307,6 +318,22 @@ impl Playback {
         self.current = sample;
         self.current_phase = phase;
         Ok(sample)
+    }
+    fn reverse_endpoint(&self, mut sample: Sample) -> (Sample, Phase) {
+        if !matches!(self.generator, Generator::Inertia(_)) {
+            sample.value = self.generator.initial();
+            sample.velocity = 0.0;
+        }
+        (
+            sample,
+            Phase {
+                time: 0.0,
+                iteration: 0,
+                mirrored: false,
+                delayed: false,
+                done: true,
+            },
+        )
     }
     /// Pure time lookup with respect to the playback clock; generators may cache inertia capture.
     pub fn sample_at(&mut self, time: f64) -> Result<Sample, Error> {
@@ -333,6 +360,17 @@ impl Playback {
         if phase.iteration % 2 == 1 && self.options.repeat_type == Repeat::Reverse {
             sample.velocity *= -1.0;
         }
+        if phase.done
+            && self.duration == 0.0
+            && phase.iteration % 2 == 1
+            && self.options.repeat_type != Repeat::Loop
+            && !matches!(self.generator, Generator::Inertia(_))
+        {
+            // Sampling a zero-length keyframe generator at zero chooses its end. Motion
+            // explicitly chooses the authored start when the terminal iteration is reversed.
+            sample.value = self.generator.initial();
+            sample.velocity = 0.0;
+        }
         sample.done = if self.duration.is_finite() {
             phase.done
         } else {
@@ -355,7 +393,9 @@ impl Playback {
         candidate.duration = candidate.generator.duration()?;
         candidate.mirrored = (candidate.options.repeat_type == Repeat::Mirror)
             .then(|| candidate.generator.mirrored());
-        candidate.position = candidate.options.delay;
+        // A retarget starts a new transition. Applying its signed delay at the clock
+        // origin preserves the held value (positive) or initial catch-up (negative).
+        candidate.position = 0.0;
         candidate.anchor = now;
         candidate.state = PlaybackState::Running;
         *self = candidate;

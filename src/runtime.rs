@@ -226,7 +226,7 @@ impl Runtime {
                 output: Box::new(output),
                 complete,
                 completion_sent: None,
-                needs_sample: options.autoplay,
+                needs_sample: false,
             },
         );
         if options.autoplay {
@@ -426,17 +426,22 @@ impl Runtime {
         let mut wake = Wake::default();
         for id in &self.active {
             let task = &self.tasks[id];
-            if !task.control.alive() || task.playback.speed() == 0.0 {
+            if !task.control.alive() {
                 continue;
             }
+            let speed = task.playback.speed();
+            // Rejected output is still due even when the playhead is frozen or delayed.
             let remaining = task.playback.delay_remaining(now);
-            if remaining <= 0.0 {
+            if task.needs_sample || speed != 0.0 && remaining <= 0.0 {
                 return Wake {
                     continuous: true,
                     after_ms: None,
                 };
             }
-            let remaining = remaining / task.playback.speed().abs();
+            if speed == 0.0 {
+                continue;
+            }
+            let remaining = remaining / speed.abs();
             wake.after_ms = Some(
                 wake.after_ms
                     .map_or(remaining, |current| current.min(remaining)),
