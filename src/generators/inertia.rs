@@ -43,6 +43,23 @@ impl Inertia {
         self.origin
     }
     pub fn new(origin: f64, options: InertiaOptions) -> Result<Self, Error> {
+        Self::build(origin, options, None)
+    }
+    /// A host may resolve a captured target modifier once at release, then discard it.
+    /// The generator remains deterministic and retains no callback or host resource.
+    pub fn with_resolved_target(
+        origin: f64,
+        mut options: InertiaOptions,
+        target: f64,
+    ) -> Result<Self, Error> {
+        options.modify_target = None;
+        Self::build(origin, options, Some(target))
+    }
+    fn build(
+        origin: f64,
+        options: InertiaOptions,
+        resolved_target: Option<f64>,
+    ) -> Result<Self, Error> {
         for v in [
             origin,
             options.velocity,
@@ -74,7 +91,8 @@ impl Inertia {
             return Err(Error::InvalidBounds);
         }
         let ideal = origin + options.power * options.velocity;
-        let target = options.modify_target.map_or(ideal, |f| f(ideal));
+        let target =
+            resolved_target.unwrap_or_else(|| options.modify_target.map_or(ideal, |f| f(ideal)));
         finite(target)?;
         let amplitude = finite(target - origin)?;
         // Boundary capture creates a spring with the friction curve's velocity.

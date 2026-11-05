@@ -8,11 +8,14 @@ pub enum Animation {
 pub struct Transition {
     pub animation: Animation,
     pub playback: PlaybackOptions,
+    /// Authored delay, including explicit zero, overrides a variant's inherited delay.
+    pub delay_override: Option<f64>,
 }
 pub fn spring() -> Transition {
     Transition {
         animation: Animation::Spring(SpringOptions::default()),
         playback: Default::default(),
+        delay_override: None,
     }
 }
 pub fn tween(duration_ms: f64) -> Transition {
@@ -22,6 +25,7 @@ pub fn tween(duration_ms: f64) -> Transition {
             ease: Ease::default(),
         },
         playback: Default::default(),
+        delay_override: None,
     }
 }
 /// Motion's omitted-transition policy, from animation/utils/default-transitions.ts.
@@ -70,6 +74,7 @@ pub fn default_transition(value_key: &str, keyframes: &[f64]) -> Transition {
                     .rest_speed(10.0),
             ),
             playback: Default::default(),
+            delay_override: None,
         }
     } else {
         tween(300.0).easing(Ease::CubicBezier(0.25, 0.1, 0.35, 1.0))
@@ -107,6 +112,10 @@ impl Transition {
     pub fn damping(self, value: f64) -> Self {
         self.physics(|o| o.damping = Some(value))
     }
+    /// Initial spring velocity in units per second. Omitted/zero uses the current driver velocity.
+    pub fn velocity(self, value: f64) -> Self {
+        self.physics(|options| options.velocity = value)
+    }
     pub fn mass(self, value: f64) -> Self {
         self.physics(|o| o.mass = Some(value))
     }
@@ -128,7 +137,20 @@ impl Transition {
     }
     pub fn delay(mut self, ms: f64) -> Self {
         self.playback.delay = ms;
+        self.delay_override = Some(ms);
         self
+    }
+    pub fn with_inherited_delay(mut self, ms: f64) -> Result<Self, Error> {
+        crate::finite(ms)?;
+        self.playback.delay = if let Some(delay) = self.delay_override {
+            crate::finite(delay)?
+        } else if self.playback.delay != 0.0 {
+            self.playback.delay
+        } else {
+            ms
+        };
+        self.playback.validate()?;
+        Ok(self)
     }
     pub fn generator(self, from: f64, to: f64, velocity: f64) -> Result<Generator, Error> {
         self.playback.validate()?;

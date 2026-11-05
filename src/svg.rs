@@ -1,6 +1,8 @@
 //! Numeric SVG path-drawing attributes from Motion's buildSVGPath helper.
 //! Hosts compile path geometry separately and resolve this normalized pattern at output.
 use crate::{Error, finite};
+mod transform;
+pub use transform::{Origin, Transform};
 
 /// Motion sets the SVG pathLength attribute to this value, independent of geometry.
 pub const NORMALIZED_PATH_LENGTH: f64 = 1.0;

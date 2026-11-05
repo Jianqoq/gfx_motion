@@ -160,11 +160,10 @@ also runs when a window discards its unmount registration without invoking the c
 
 ## Limits
 
-No Metal/Vulkan native acceptance or CPU/layout/paint/GPU/frame-interval distribution benchmark
-was performed here. Native corner/shadow/clip correction and complete SVG property
-coverage are still outstanding, as listed in `port.md`. The new crate is a local independent Git
-repository. Publishing it and changing external Git consumers' pins are separate release actions;
-the current native host uses a sibling path dependency.
+The core is published as the private `Jianqoq/gfx_motion` repository. Native corner/shadow/clip
+correction and compiled SVG geometry/stroke binding have acceptance coverage below. Remaining
+backend and performance evidence is recorded in `port.md`; no unexecuted backend is counted as a
+pass. The completion worktree uses a temporary sibling path while preparing the next exact Git pin.
 
 
 Native bindings now select f64 keyframe segments before applying Motion easing. Failed-first
@@ -214,3 +213,9 @@ instead of the expected composed 64. Complete root bases and balanced intrinsic 
 now cover macro-declared children and nested aliases without extra Taffy nodes. All 20 component
 generator tests pass. Independent packaging verifies the extracted crate (106 files, 1.2MiB raw,
 about 161KiB compressed), with no runtime dependencies.
+
+
+The completion-token and orchestration additions include 240 direct snapshots from the pinned,
+unmodified `animateVariant`, plus semantic tests for rejected final output, replay, dormant jump,
+pause/resume, cancellation/retirement and explicit zero delay. Resolved inertia targets are compared
+at six sample times against the original function-modifier construction.

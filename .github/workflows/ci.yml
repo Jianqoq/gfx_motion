@@ -1,0 +1,24 @@
+name: Independent crate
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  release:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Release semantics and docs
+        run: cargo test --release
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --release --all-targets -- -D warnings
+      - name: Probe native Metal availability
+        if: runner.os == 'macOS'
+        run: |
+          swift -e 'import Metal; let devices = MTLCopyAllDevices(); print("Metal devices: \(devices.map { $0.name })"); if devices.isEmpty { print("No Metal device on this hosted runner") }'

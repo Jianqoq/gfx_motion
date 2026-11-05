@@ -1,0 +1,35 @@
+use gfx_motion::{Error, tween};
+#[test]
+fn inherited_delay_is_a_default_not_an_additive_offset() {
+    assert_eq!(
+        tween(100.0)
+            .with_inherited_delay(40.0)
+            .unwrap()
+            .playback
+            .delay,
+        40.0
+    );
+    assert_eq!(
+        tween(100.0)
+            .delay(0.0)
+            .with_inherited_delay(40.0)
+            .unwrap()
+            .playback
+            .delay,
+        0.0
+    );
+    assert_eq!(
+        tween(100.0)
+            .delay(-20.0)
+            .with_inherited_delay(40.0)
+            .unwrap()
+            .playback
+            .delay,
+        -20.0
+    );
+    assert!(tween(100.0).with_inherited_delay(f64::NAN).is_err());
+    assert!(matches!(
+        tween(100.0).delay(f64::INFINITY).with_inherited_delay(10.0),
+        Err(Error::NonFinite)
+    ));
+}

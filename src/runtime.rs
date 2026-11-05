@@ -7,8 +7,10 @@ use std::{
     rc::Rc,
 };
 
+mod completion;
 mod group;
 mod handle;
+pub use completion::{CompletionStatus, CompletionToken};
 pub use group::AnimationGroup;
 pub use handle::{AnimationHandle, Scope, Wake};
 use handle::{Command, Control, Mailbox, ScopeInner};
@@ -203,6 +205,7 @@ impl Runtime {
             .checked_add(1)
             .expect("motion task identity exhausted");
         let control = Rc::new(Control {
+            completion: RefCell::new(Rc::new(Cell::new(CompletionStatus::Pending))),
             current: Cell::new(playback.current()),
             run: Cell::new(0),
             scope: Rc::downgrade(&scope.0),
@@ -271,10 +274,17 @@ impl Runtime {
                     break;
                 }
                 let publish = !matches!(command, Command::Jump(_));
-                let restart = matches!(
-                    command,
-                    Command::Play | Command::Resume | Command::Retarget(_)
-                );
+                let previous_state = task.playback.state();
+                let reset = matches!(command, Command::Jump(_));
+                let restart = matches!(command, Command::Retarget(_))
+                    || matches!(command, Command::Play)
+                        && matches!(
+                            previous_state,
+                            PlaybackState::Finished
+                                | PlaybackState::Cancelled
+                                | PlaybackState::Idle
+                        );
+                let cancelled = matches!(command, Command::Stop | Command::Cancel);
                 let result = match command {
                     Command::Jump(value) => task.playback.jump(value, now),
                     Command::Resume if task.playback.state() != PlaybackState::Paused => continue,
@@ -297,7 +307,10 @@ impl Runtime {
                 if result.is_ok() {
                     // Re-arm only an accepted new run. Failed retarget validation must
                     // not repeat an already delivered completion on a later seek.
-                    if restart && task.playback.state() == PlaybackState::Running {
+                    // A jump replaces the old spring run with a dormant driver. Preserve
+                    // accepted old tokens, cancel pending ones, and re-arm its future play.
+                    if reset || restart && task.playback.state() == PlaybackState::Running {
+                        task.control.restart_completion();
                         task.control.run.set(
                             task.control
                                 .run
@@ -305,6 +318,9 @@ impl Runtime {
                                 .checked_add(1)
                                 .expect("motion playback run identity exhausted"),
                         );
+                    }
+                    if cancelled {
+                        task.control.cancel_completion();
                     }
                     task.needs_sample = publish;
                     if !publish {
@@ -381,6 +397,10 @@ impl Runtime {
                 && task.playback.current().done
             {
                 task.completion_sent = Some(task.control.run.get());
+                task.control
+                    .completion
+                    .borrow()
+                    .set(CompletionStatus::Complete);
                 if let Some(complete) = &task.complete {
                     complete();
                 }

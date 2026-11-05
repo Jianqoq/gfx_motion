@@ -67,6 +67,7 @@ impl Mailbox {
     }
 }
 pub(super) struct Control {
+    pub(super) completion: RefCell<Rc<Cell<super::CompletionStatus>>>,
     pub(super) run: Cell<u64>,
     pub(super) current: Cell<Sample>,
     pub(super) scope: Weak<ScopeInner>,

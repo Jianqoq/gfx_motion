@@ -25,7 +25,9 @@ pub use generators::{
     Generator, Inertia, InertiaOptions, Keyframes, Sample, Spring, SpringOptions,
 };
 pub use playback::{Playback, PlaybackOptions, PlaybackState, Repeat};
-pub use runtime::{AnimationGroup, AnimationHandle, Runtime, Scope, Wake};
+pub use runtime::{
+    AnimationGroup, AnimationHandle, CompletionStatus, CompletionToken, Runtime, Scope, Wake,
+};
 pub use transition::{Transition, spring, tween};
 pub use value::{MotionValue, Subscription, WeakMotionValue};
 

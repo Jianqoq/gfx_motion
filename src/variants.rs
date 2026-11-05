@@ -1,11 +1,14 @@
 //! Per-property priority resolution from Motion's variantPriorityOrder.
 use crate::{Error, finite};
 use std::collections::BTreeMap;
+mod orchestration;
 mod resolver;
+pub use orchestration::{ChildrenTiming, OrchestrationAction, OrchestrationRun, When};
 pub use resolver::{
     DynamicVariants, VariantData, VariantInputs, VariantResolver, resolve_variants_with,
 };
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(u8)]
 pub enum Property {
     X,
     Y,
@@ -20,8 +23,54 @@ pub enum Property {
     PathLength,
     PathOffset,
     PathSpacing,
+    BorderTopLeftRadius,
+    BorderTopRightRadius,
+    BorderBottomLeftRadius,
+    BorderBottomRightRadius,
+    PaddingLeft,
+    PaddingRight,
+    PaddingTop,
+    PaddingBottom,
+    MarginLeft,
+    MarginRight,
+    MarginTop,
+    MarginBottom,
+    GapX,
+    GapY,
+    BackdropBlur,
 }
 impl Property {
+    pub const ALL: [Self; 28] = [
+        Self::X,
+        Self::Y,
+        Self::ScaleX,
+        Self::ScaleY,
+        Self::Rotate,
+        Self::Opacity,
+        Self::Width,
+        Self::Height,
+        Self::BorderRadius,
+        Self::Blur,
+        Self::PathLength,
+        Self::PathOffset,
+        Self::PathSpacing,
+        Self::BorderTopLeftRadius,
+        Self::BorderTopRightRadius,
+        Self::BorderBottomLeftRadius,
+        Self::BorderBottomRightRadius,
+        Self::PaddingLeft,
+        Self::PaddingRight,
+        Self::PaddingTop,
+        Self::PaddingBottom,
+        Self::MarginLeft,
+        Self::MarginRight,
+        Self::MarginTop,
+        Self::MarginBottom,
+        Self::GapX,
+        Self::GapY,
+        Self::BackdropBlur,
+    ];
+
     pub fn name(self) -> &'static str {
         match self {
             Self::X => "x",
@@ -37,6 +86,21 @@ impl Property {
             Self::PathLength => "pathLength",
             Self::PathOffset => "pathOffset",
             Self::PathSpacing => "pathSpacing",
+            Self::BorderTopLeftRadius => "borderTopLeftRadius",
+            Self::BorderTopRightRadius => "borderTopRightRadius",
+            Self::BorderBottomLeftRadius => "borderBottomLeftRadius",
+            Self::BorderBottomRightRadius => "borderBottomRightRadius",
+            Self::PaddingLeft => "paddingLeft",
+            Self::PaddingRight => "paddingRight",
+            Self::PaddingTop => "paddingTop",
+            Self::PaddingBottom => "paddingBottom",
+            Self::MarginLeft => "marginLeft",
+            Self::MarginRight => "marginRight",
+            Self::MarginTop => "marginTop",
+            Self::MarginBottom => "marginBottom",
+            Self::GapX => "columnGap",
+            Self::GapY => "rowGap",
+            Self::BackdropBlur => "backdropBlur",
         }
     }
     pub fn initial(self) -> f64 {
@@ -48,7 +112,21 @@ impl Property {
         }
     }
     pub fn affects_layout(self) -> bool {
-        matches!(self, Self::Width | Self::Height)
+        matches!(
+            self,
+            Self::Width
+                | Self::Height
+                | Self::PaddingLeft
+                | Self::PaddingRight
+                | Self::PaddingTop
+                | Self::PaddingBottom
+                | Self::MarginLeft
+                | Self::MarginRight
+                | Self::MarginTop
+                | Self::MarginBottom
+                | Self::GapX
+                | Self::GapY
+        )
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -81,6 +159,75 @@ impl Visual {
     }
     pub fn rotate(self, v: f64) -> Self {
         self.set(Property::Rotate, v)
+    }
+    pub fn width(self, value: f64) -> Self {
+        self.set(Property::Width, value)
+    }
+    pub fn height(self, value: f64) -> Self {
+        self.set(Property::Height, value)
+    }
+    pub fn border_radius(self, value: f64) -> Self {
+        self.set(Property::BorderRadius, value)
+    }
+    pub fn backdrop_blur(self, value: f64) -> Self {
+        self.set(Property::BackdropBlur, value)
+    }
+    pub fn blur(self, value: f64) -> Self {
+        self.set(Property::Blur, value)
+    }
+    pub fn path_length(self, value: f64) -> Self {
+        self.set(Property::PathLength, value)
+    }
+    pub fn path_offset(self, value: f64) -> Self {
+        self.set(Property::PathOffset, value)
+    }
+    pub fn path_spacing(self, value: f64) -> Self {
+        self.set(Property::PathSpacing, value)
+    }
+    pub fn padding_left(self, value: f64) -> Self {
+        self.set(Property::PaddingLeft, value)
+    }
+    pub fn padding_right(self, value: f64) -> Self {
+        self.set(Property::PaddingRight, value)
+    }
+    pub fn padding_top(self, value: f64) -> Self {
+        self.set(Property::PaddingTop, value)
+    }
+    pub fn padding_bottom(self, value: f64) -> Self {
+        self.set(Property::PaddingBottom, value)
+    }
+    pub fn margin_left(self, value: f64) -> Self {
+        self.set(Property::MarginLeft, value)
+    }
+    pub fn margin_right(self, value: f64) -> Self {
+        self.set(Property::MarginRight, value)
+    }
+    pub fn margin_top(self, value: f64) -> Self {
+        self.set(Property::MarginTop, value)
+    }
+    pub fn margin_bottom(self, value: f64) -> Self {
+        self.set(Property::MarginBottom, value)
+    }
+    pub fn gap_x(self, value: f64) -> Self {
+        self.set(Property::GapX, value)
+    }
+    pub fn gap_y(self, value: f64) -> Self {
+        self.set(Property::GapY, value)
+    }
+    pub fn padding(self, value: f64) -> Self {
+        self.padding_left(value)
+            .padding_right(value)
+            .padding_top(value)
+            .padding_bottom(value)
+    }
+    pub fn margin(self, value: f64) -> Self {
+        self.margin_left(value)
+            .margin_right(value)
+            .margin_top(value)
+            .margin_bottom(value)
+    }
+    pub fn gap(self, value: f64) -> Self {
+        self.gap_x(value).gap_y(value)
     }
     pub fn validate(&self) -> Result<(), Error> {
         for value in self.0.values() {
@@ -145,6 +292,7 @@ pub type VariantLabels = BTreeMap<AnimationType, Vec<String>>;
 /// Each descendant resolves these labels against its own variant definitions.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct VariantContext {
+    pub block_initial: bool,
     pub initial: Option<Vec<String>>,
     pub labels: VariantLabels,
     pub active: std::collections::BTreeSet<AnimationType>,

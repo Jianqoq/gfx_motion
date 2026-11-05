@@ -3,7 +3,7 @@ use crate::{Error, finite, interpolate::mix_number};
 mod correction;
 mod shared;
 pub use correction::{CorrectedRadius, Radius, ShadowGeometry};
-pub use shared::{Crossfade, NodeStack, Promotion};
+pub use shared::{Crossfade, NodeStack, Promotion, mix_angle};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Axis {
     pub min: f64,

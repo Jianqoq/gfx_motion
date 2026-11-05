@@ -20,7 +20,7 @@ pub struct StaggerOptions {
 }
 /// Cached distances for one ordered child count. Randomness is injected once at configuration;
 /// evaluating delays never reshuffles the group or reads a platform random source.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Stagger {
     interval: f64,
     options: StaggerOptions,

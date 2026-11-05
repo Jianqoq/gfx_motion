@@ -193,8 +193,9 @@ This is a root replacement, not a wrapper around that local sampler.
   environment-dependent units/variables still require host resolution, as upstream does.
 - Unsupported generic native properties return errors. They must not
   be silently accepted or represented as implemented by a static screenshot.
-- Automatic before/after-children Variant orchestration is not implemented in MotionProps.
-  Explicit sequence/group controls and cached stagger plans are available without another clock.
+- Automatic before/after-children Variant orchestration uses the accepted-completion FSM and
+  native preparation, documented in `orchestration.md`. Child delay/stagger is in document order;
+  static, function and inherited variants share existing tracks and priority resolution.
 - DX12 validation covers real native-window GPU rendering and hit geometry, including retained
   versus immediate output at several sampled times and DPI values. Metal acceptance is unavailable
   on this Windows host. Vulkan compiled, but its acceptance run could not create a device because

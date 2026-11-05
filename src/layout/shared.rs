@@ -126,3 +126,12 @@ impl Crossfade {
         })
     }
 }
+
+/// Rotation/skew values in mix-values.ts use direct numeric interpolation, including turns
+/// crossing +/-180 degrees; choosing a shortest arc changes authored Motion semantics.
+pub fn mix_angle(from: f64, to: f64, p: f64) -> Result<f64, Error> {
+    finite(from)?;
+    finite(to)?;
+    finite(p)?;
+    finite(from + (to - from) * p)
+}
