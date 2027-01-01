@@ -10,7 +10,7 @@
 
 ## 快速开始
 
-使用 Rust 1.88 或更高版本。`gfx_motion` 0.1.0 发布到 crates.io 后，将以下依赖加入 `Cargo.toml`。
+使用 Rust 1.88 或更高版本。将 [gfx_motion](https://crates.io/crates/gfx_motion) 加入 `Cargo.toml`。
 
 ```toml
 [dependencies]
@@ -37,12 +37,6 @@ fn main() -> Result<(), gfx_motion::Error> {
 ```
 
 将单调递增的毫秒时间戳传给 `Runtime::update`。用 `Runtime::wake` 决定何时进行下一次更新，并在宿主对象销毁时结束其作用域。[gfx_ui](https://github.com/Jianqoq/gfx-ui) 的原生组件通过 `gfx_ui::motion` 适配器接入。
-
-在 crates.io 版本发布前，如果你有仓库访问权限，可以使用固定的 Git 提交。
-
-```sh
-cargo add gfx_motion --git https://github.com/Jianqoq/gfx_motion.git --rev ed9807a0d35ecf6eb7270b73649fed67b7fce72f
-```
 
 ## 许可证
 

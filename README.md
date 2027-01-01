@@ -10,7 +10,7 @@ A standalone Rust animation engine ported from [Motion](https://github.com/motio
 
 ## Quick start
 
-Use Rust 1.88 or newer. Add this dependency to `Cargo.toml` once `gfx_motion` 0.1.0 is available on crates.io.
+Use Rust 1.88 or newer. Add [gfx_motion](https://crates.io/crates/gfx_motion) to `Cargo.toml`.
 
 ```toml
 [dependencies]
@@ -37,12 +37,6 @@ fn main() -> Result<(), gfx_motion::Error> {
 ```
 
 Feed monotonic times in milliseconds to `Runtime::update`. Use `Runtime::wake` to schedule the next update, and retire the scope when its owner goes away. For native widgets in [gfx_ui](https://github.com/Jianqoq/gfx-ui), use the `gfx_ui::motion` adapter.
-
-Before the crates.io release, use the pinned Git revision if you have repository access.
-
-```sh
-cargo add gfx_motion --git https://github.com/Jianqoq/gfx_motion.git --rev ed9807a0d35ecf6eb7270b73649fed67b7fce72f
-```
 
 ## License
 

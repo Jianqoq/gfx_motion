@@ -6,6 +6,8 @@ rust-version = "1.88"
 license = "MIT"
 description = "Deterministic, UI-independent native Motion animation engine"
 repository = "https://github.com/Jianqoq/gfx_motion"
+readme = "README.md"
+include = ["/src/**", "/LICENSE-MOTION", "/README.md", "/README.zh-CN.md", "/upstream.json", "/docs/port.md"]
 
 [workspace]
 
