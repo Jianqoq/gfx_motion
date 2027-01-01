@@ -64,6 +64,38 @@ impl Ease {
         self.validate()?;
         finite(self.at(t)).map_err(|_| Error::InvalidEasing)
     }
+
+    /// The derivative of eased progress with respect to normalized time.
+    ///
+    /// Applies to linear and cubic-Bézier easings, including the named CSS
+    /// variants. Other easings and non-finite tangents return no slope.
+    pub fn cubic_bezier_slope(self, progress: f64) -> Result<Option<f64>, Error> {
+        self.validate()?;
+        if !(0.0..=1.0).contains(&progress) {
+            return Err(Error::InvalidEasing);
+        }
+        let (x1, y1, x2, y2) = match self {
+            Self::Linear => return Ok(Some(1.0)),
+            Self::EaseIn => (0.42, 0.0, 1.0, 1.0),
+            Self::EaseOut => (0.0, 0.0, 0.58, 1.0),
+            Self::EaseInOut => (0.42, 0.0, 0.58, 1.0),
+            Self::CubicBezier(x1, y1, x2, y2) => (x1, y1, x2, y2),
+            _ => return Ok(None),
+        };
+        if x1 == y1 && x2 == y2 {
+            return Ok(Some(1.0));
+        }
+        let slope = if progress == 0.0 {
+            head_slope(x1, y1, x2, y2)
+        } else if progress == 1.0 {
+            head_slope(1.0 - x2, 1.0 - y2, 1.0 - x1, 1.0 - y1)
+        } else {
+            let t = solve_bezier_parameter(x1, x2, progress);
+            bezier_tangent(t, y1, y2) / bezier_tangent(t, x1, x2)
+        };
+        Ok(slope.is_finite().then_some(slope))
+    }
+
     pub(crate) fn at(self, t: f64) -> f64 {
         match self {
             Self::Linear => t,
@@ -109,13 +141,20 @@ pub fn cubic_bezier(x1: f64, y1: f64, x2: f64, y2: f64, x: f64) -> f64 {
     if x1 == y1 && x2 == y2 {
         return x;
     }
-    let calc = |t: f64, a: f64, b: f64| t * (3.0 * (1.0 - t) * ((1.0 - t) * a + t * b) + t * t);
+    bezier_coordinate(solve_bezier_parameter(x1, x2, x), y1, y2)
+}
+
+fn bezier_coordinate(t: f64, a: f64, b: f64) -> f64 {
+    t * (3.0 * (1.0 - t) * ((1.0 - t) * a + t * b) + t * t)
+}
+
+fn solve_bezier_parameter(x1: f64, x2: f64, x: f64) -> f64 {
     let (mut low, mut high, mut t) = (0.0, 1.0, x);
     for i in 0..=40 {
         if !(t >= low && t <= high) {
             t = (low + high) / 2.0;
         }
-        let current = calc(t, x1, x2) - x;
+        let current = bezier_coordinate(t, x1, x2) - x;
         if current * current < 1e-28 || i == 40 {
             break;
         }
@@ -124,7 +163,22 @@ pub fn cubic_bezier(x1: f64, y1: f64, x2: f64, y2: f64, x: f64) -> f64 {
         } else {
             low = t;
         }
-        t -= current * 1e-7 / (calc(t + 1e-7, x1, x2) - x - current);
+        t -= current * 1e-7 / (bezier_coordinate(t + 1e-7, x1, x2) - x - current);
     }
-    calc(t, y1, y2)
+    t
+}
+
+fn bezier_tangent(t: f64, a: f64, b: f64) -> f64 {
+    let q = 1.0 - t;
+    q * q * a + 2.0 * q * t * (b - a) + t * t * (1.0 - b)
+}
+
+fn head_slope(x1: f64, y1: f64, x2: f64, y2: f64) -> f64 {
+    if x1 != 0.0 || y1 != 0.0 {
+        y1 / x1
+    } else if x2 != 0.0 || y2 != 0.0 {
+        y2 / x2
+    } else {
+        1.0
+    }
 }
