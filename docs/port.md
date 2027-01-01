@@ -58,6 +58,11 @@ The sample generators share one pinned-source loader; an optional third argument
 containing the development TypeScript dependency.
 The script refuses any different revision. TypeScript 5.9.3 is only a development dependency.
 
+Native velocity-preserving retargets can read the analytic slope of a linear or cubic easing.
+The eased value and its derivative share the pinned Bézier time inversion. A caller can use
+the derivative to construct a new timing curve at the existing playback position without
+changing the upstream finite-window velocity convention of ordinary keyframe generators.
+
 ## Runtime invariants
 
 1. One runtime belongs to one host scope/window. Scope identity includes its runtime and never
